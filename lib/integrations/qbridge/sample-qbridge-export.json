@@ -1,0 +1,63 @@
+{
+  "source": "QBridge",
+  "exportFormatVersion": "1.0",
+  "exportedAt": "2026-05-22T17:30:00+02:00",
+  "comment": "Voorbeeld-export uit QBridge (gefingeerd). Dutch field names mirror the desktop app.",
+  "orders": [
+    {
+      "opdrachtnummer": "QB-90001",
+      "status": "ontwerpen",
+      "binnen": "2026-05-20",
+      "retour": "2026-05-28",
+      "route": "Midden",
+      "locatie": "CAD-3",
+      "medewerker": "Wouter Jansen",
+      "totaal": 275.0,
+      "klant": {
+        "klantnummer": "K-1002",
+        "praktijknaam": "Digidenture",
+        "plaats": "Utrecht"
+      },
+      "werkstukken": [
+        { "omschrijving": "Kroon zirkonia, element 46", "tarief": "T-110", "aantal": 1, "bedrag": 180.0 },
+        { "omschrijving": "Implantaat-opbouw", "tarief": "T-150", "aantal": 1, "bedrag": 95.0 }
+      ]
+    },
+    {
+      "opdrachtnummer": "QB-90002",
+      "status": "printen",
+      "binnen": "2026-05-21",
+      "retour": "2026-05-26",
+      "route": "Noord",
+      "locatie": "Printer 1",
+      "medewerker": "Wouter Jansen",
+      "totaal": 130.0,
+      "klant": {
+        "klantnummer": "K-1001",
+        "praktijknaam": "Dentallux",
+        "plaats": "Amsterdam"
+      },
+      "werkstukken": [
+        { "omschrijving": "Studiemodellen (set)", "tarief": "T-205", "aantal": 2, "bedrag": 130.0 }
+      ]
+    },
+    {
+      "opdrachtnummer": "QB-90003",
+      "status": "nieuw",
+      "binnen": "2026-05-23",
+      "retour": "2026-06-02",
+      "route": "Noord",
+      "locatie": "Vak A3",
+      "medewerker": null,
+      "totaal": 410.0,
+      "klant": {
+        "klantnummer": "K-1003",
+        "praktijknaam": "Goedegebuure Tandtechniek",
+        "plaats": "Groningen"
+      },
+      "werkstukken": [
+        { "omschrijving": "Frame onderkaak CoCr", "tarief": "T-300", "aantal": 1, "bedrag": 410.0 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { GripVertical, User, CalendarClock, MoveRight } from "lucide-react";
+import { STATUS_LIST, type OrderStatus } from "@/lib/status";
+import { nl, formatDate } from "@/lib/i18n/nl";
+import type { OrderWithClient } from "@/lib/types";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+
+export function OrderCard({
+  order,
+  onChangeStatus,
+}: {
+  order: OrderWithClient;
+  onChangeStatus: (id: string, status: OrderStatus) => void;
+}) {
+  const router = useRouter();
+
+  return (
+    <div
+      // HTML5 drag source — the board's columns are the drop targets.
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plain", order.id);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      onClick={() => router.push(`/orders/${order.id}`)}
+      className={cn(
+        "group cursor-pointer rounded-lg border bg-card p-3 shadow-sm transition",
+        "hover:border-foreground/30 hover:shadow-md active:cursor-grabbing",
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="font-semibold tabular-nums">{order.order_number}</div>
+          <div className="truncate text-sm text-muted-foreground">
+            {order.client?.practice_name ?? nl.common.none}
+          </div>
+        </div>
+
+        {/* Move-to-status menu (works on touch / mobile, where drag is awkward) */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              onClick={(e) => e.stopPropagation()}
+              className="rounded-md p-1 text-muted-foreground opacity-60 transition hover:bg-muted hover:opacity-100"
+              aria-label={nl.status.changeTitle}
+            >
+              <GripVertical className="size-4" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <DropdownMenuLabel>{nl.status.changeTitle}</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {STATUS_LIST.filter((s) => s.value !== order.status).map((s) => (
+              <DropdownMenuItem
+                key={s.value}
+                onSelect={() => onChangeStatus(order.id, s.value)}
+              >
+                <span className={cn("size-2.5 rounded-full", s.dot)} />
+                <MoveRight className="size-3 text-muted-foreground" />
+                {s.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      <div className="mt-3 space-y-1 text-xs text-muted-foreground">
+        <div className="flex items-center gap-1.5">
+          <User className="size-3.5" />
+          <span>{order.assignee?.full_name ?? nl.order.unassigned}</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <CalendarClock className="size-3.5" />
+          <span>
+            {nl.order.dueDate}: {formatDate(order.due_date)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}

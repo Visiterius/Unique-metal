@@ -79,8 +79,8 @@ async function main() {
   // -------------------------------------------------------------------------
   // 1. Demo accounts
   // -------------------------------------------------------------------------
-  const staffId = await ensureUser("wouter@uniquemetal.demo", "Wouter Jansen");
-  const adminId = await ensureUser("admin@uniquemetal.demo", "Karin (Beheer)");
+  const staffId = await ensureUser("wouter@uniquemetal.demo", "Wouter");
+  const adminId = await ensureUser("karen@uniquemetal.demo", "Karen Kuil");
   const clientUserId = await ensureUser(
     "balie@dentallux.demo",
     "Balie Dentallux",
@@ -148,8 +148,8 @@ async function main() {
   // 4. Profiles — set roles + link the client user to Dentallux
   // -------------------------------------------------------------------------
   await supabase.from("profiles").upsert([
-    { id: staffId, full_name: "Wouter Jansen", role: "staff" },
-    { id: adminId, full_name: "Karin (Beheer)", role: "admin" },
+    { id: staffId, full_name: "Wouter", role: "staff" },
+    { id: adminId, full_name: "Karen Kuil", role: "admin" },
     {
       id: clientUserId,
       full_name: "Balie Dentallux",
@@ -185,94 +185,175 @@ async function main() {
   console.log("✓ Client preferences (Dentallux) added");
 
   // -------------------------------------------------------------------------
-  // 6. Orders across ALL six statuses (so every board column is populated)
+  // 6. Orders — real prices from Prijslijst 2026
   // -------------------------------------------------------------------------
-  type SeedOrder = {
-    n: string;
+  type Item = {
+    description: string;
+    tariff_code: string;
+    quantity: number;
+    amount: number;
+  };
+  // Item builders priced from the real price list.
+  const ITEMS = {
+    frameIncl: (): Item => ({ description: "Frame incl. design en afwerken op hoogglans", tariff_code: "FRM-1", quantity: 1, amount: 159.0 }),
+    frameExcl: (): Item => ({ description: "Frame excl. design, incl. afwerken op hoogglans", tariff_code: "FRM-2", quantity: 1, amount: 134.0 }),
+    raster: (): Item => ({ description: "Raster", tariff_code: "RAS", quantity: 1, amount: 134.0 }),
+    crown: (q: number): Item => ({ description: "Kronen en bruggen CoCr", tariff_code: "CB-CoCr", quantity: q, amount: +(14.95 * q).toFixed(2) }),
+    printModel: (): Item => ({ description: "Model printen", tariff_code: "PRINT", quantity: 1, amount: 17.5 }),
+    backing: (): Item => ({ description: "Backing / kauwvlak", tariff_code: "BACK", quantity: 1, amount: 25.0 }),
+    repairSimple: (): Item => ({ description: "Eenvoudige reparatie (alleen lassen)", tariff_code: "REP-S", quantity: 1, amount: 59.0 }),
+    repairMajor: (): Item => ({ description: "Grote reparatie", tariff_code: "REP-G", quantity: 1, amount: 69.0 }),
+  };
+
+  type OrderInsert = {
+    order_number: string;
     client_id: string;
     status: string;
     assigned_to: string | null;
-    received: number;
-    due: number;
-    route: string;
-    location: string;
-    total: number;
+    received_date: string;
+    due_date: string | null;
+    route: string | null;
+    location: string | null;
+    total_amount: number;
     notes: string | null;
+    is_repair: boolean;
+    approval: string;
+    repair_type: string | null;
   };
 
-  const seedOrders: SeedOrder[] = [
-    o("W-25001", dentallux.id, "new", null, -1, 6, "Noord", "Vak A1", 145.0, "Spoed: patiënt komt vrijdag."),
-    o("W-25002", digidenture.id, "new", null, 0, 8, "Midden", "Vak A2", 89.5, null),
-    o("W-25003", dentallux.id, "designing", staffId, -2, 5, "Noord", "CAD-1", 320.0, "Wax-up goedgekeurd door tandarts."),
-    o("W-25004", goedegebuure.id, "designing", staffId, -3, 4, "Noord", "CAD-2", 210.0, null),
-    o("W-25005", digidenture.id, "designing", null, -2, 7, "Midden", "CAD-1", 175.0, null),
-    o("W-25006", dentallux.id, "printing", staffId, -4, 3, "Noord", "Printer 1", 260.0, "Resin: dental model grijs."),
-    o("W-25007", goedegebuure.id, "printing", staffId, -5, 2, "Noord", "Printer 2", 95.0, null),
-    o("W-25008", dentallux.id, "finishing", staffId, -6, 1, "Noord", "Afwerkbank", 430.0, "Polijsten + glazuur."),
-    o("W-25009", digidenture.id, "finishing", staffId, -7, 1, "Midden", "Afwerkbank", 150.0, null),
-    o("W-25010", dentallux.id, "finished", staffId, -10, -1, "Noord", "Uitgifte", 510.0, "Klaar voor verzending."),
-    o("W-25011", goedegebuure.id, "finished", staffId, -12, -3, "Noord", "Uitgifte", 88.0, null),
-    o("W-25012", digidenture.id, "finished", staffId, -9, -2, "Midden", "Uitgifte", 240.0, null),
-    o("W-25013", dentallux.id, "on_hold", staffId, -3, 4, "Noord", "Wacht", 195.0, "Wacht op nieuwe scan — beet onduidelijk."),
-    o("W-25014", digidenture.id, "on_hold", null, -1, 9, "Midden", "Wacht", 130.0, "Tarief nog te bevestigen met praktijk."),
-  ];
+  const ordersToInsert: OrderInsert[] = [];
+  const itemsByNumber = new Map<string, Item[]>();
+  const sum = (items: Item[]) =>
+    +items.reduce((s, i) => s + i.amount, 0).toFixed(2);
 
-  function o(
-    n: string,
-    client_id: string,
-    status: string,
-    assigned_to: string | null,
-    received: number,
-    due: number,
-    route: string,
-    location: string,
-    total: number,
-    notes: string | null,
-  ): SeedOrder {
-    return { n, client_id, status, assigned_to, received, due, route, location, total, notes };
+  function isoInMonth(monthsAgo: number, day: number): string {
+    const d = new Date();
+    d.setMonth(d.getMonth() - monthsAgo, day);
+    return d.toISOString().slice(0, 10);
   }
+
+  function addOrder(spec: {
+    n: string;
+    client_id: string;
+    status: string;
+    assigned_to?: string | null;
+    received: string;
+    due?: string | null;
+    route?: string | null;
+    location?: string | null;
+    notes?: string | null;
+    is_repair?: boolean;
+    approval?: string;
+    repair_type?: string | null;
+    items: Item[];
+  }) {
+    ordersToInsert.push({
+      order_number: spec.n,
+      client_id: spec.client_id,
+      status: spec.status,
+      assigned_to: spec.assigned_to ?? null,
+      received_date: spec.received,
+      due_date: spec.due ?? null,
+      route: spec.route ?? null,
+      location: spec.location ?? null,
+      total_amount: sum(spec.items),
+      notes: spec.notes ?? null,
+      is_repair: spec.is_repair ?? false,
+      approval: spec.approval ?? "accepted",
+      repair_type: spec.repair_type ?? null,
+    });
+    itemsByNumber.set(spec.n, spec.items);
+  }
+
+  // ---- Anchor orders: recent, one per board column, plus repairs + pending ---
+  addOrder({ n: "W-25001", client_id: dentallux.id, status: "new", received: isoDaysFromNow(-1), due: isoDaysFromNow(6), route: "Noord", location: "Vak A1", notes: "Spoed: patiënt komt vrijdag.", items: [ITEMS.crown(3)] });
+  addOrder({ n: "W-25002", client_id: digidenture.id, status: "new", received: isoDaysFromNow(0), due: isoDaysFromNow(8), route: "Midden", location: "Vak A2", items: [ITEMS.printModel()] });
+  // W-25003 is the rich demo order (STL + chat + special requirements).
+  addOrder({ n: "W-25003", client_id: dentallux.id, status: "designing", assigned_to: staffId, received: isoDaysFromNow(-2), due: isoDaysFromNow(5), route: "Noord", location: "CAD-1", notes: "Wax-up goedgekeurd door tandarts.", items: [ITEMS.frameIncl(), ITEMS.backing()] });
+  addOrder({ n: "W-25004", client_id: goedegebuure.id, status: "designing", assigned_to: staffId, received: isoDaysFromNow(-3), due: isoDaysFromNow(4), route: "Noord", location: "CAD-2", items: [ITEMS.raster()] });
+  addOrder({ n: "W-25005", client_id: digidenture.id, status: "printing", assigned_to: staffId, received: isoDaysFromNow(-4), due: isoDaysFromNow(3), route: "Midden", location: "Printer 1", notes: "Resin: dental model grijs.", items: [ITEMS.printModel(), ITEMS.crown(2)] });
+  addOrder({ n: "W-25006", client_id: goedegebuure.id, status: "printing", assigned_to: staffId, received: isoDaysFromNow(-5), due: isoDaysFromNow(2), route: "Noord", location: "Printer 2", items: [ITEMS.frameExcl()] });
+  addOrder({ n: "W-25007", client_id: dentallux.id, status: "finishing", assigned_to: staffId, received: isoDaysFromNow(-6), due: isoDaysFromNow(1), route: "Noord", location: "Afwerkbank", notes: "Polijsten + glazuur.", items: [ITEMS.crown(3)] });
+  addOrder({ n: "W-25008", client_id: digidenture.id, status: "finishing", assigned_to: staffId, received: isoDaysFromNow(-7), due: isoDaysFromNow(1), route: "Midden", location: "Afwerkbank", items: [ITEMS.frameIncl()] });
+  addOrder({ n: "W-25009", client_id: dentallux.id, status: "finished", assigned_to: staffId, received: isoDaysFromNow(-10), due: isoDaysFromNow(-1), route: "Noord", location: "Uitgifte", notes: "Klaar voor verzending.", items: [ITEMS.frameExcl(), ITEMS.backing()] });
+  addOrder({ n: "W-25010", client_id: goedegebuure.id, status: "finished", assigned_to: staffId, received: isoDaysFromNow(-12), due: isoDaysFromNow(-3), route: "Noord", location: "Uitgifte", items: [ITEMS.crown(2)] });
+  addOrder({ n: "W-25011", client_id: dentallux.id, status: "on_hold", assigned_to: staffId, received: isoDaysFromNow(-3), due: isoDaysFromNow(4), route: "Noord", location: "Wacht", notes: "Wacht op nieuwe scan — beet onduidelijk.", items: [ITEMS.frameIncl()] });
+  addOrder({ n: "W-25012", client_id: digidenture.id, status: "on_hold", received: isoDaysFromNow(-1), due: isoDaysFromNow(9), route: "Midden", location: "Wacht", notes: "Tarief nog te bevestigen met praktijk.", items: [ITEMS.raster()] });
+
+  // Reparations (separate board section, no STL files).
+  addOrder({ n: "REP-25001", client_id: dentallux.id, status: "finishing", assigned_to: staffId, received: isoDaysFromNow(-1), due: isoDaysFromNow(0), route: "Noord", location: "Reparatie", is_repair: true, repair_type: "major", notes: "Frame gebroken t.h.v. klem.", items: [ITEMS.repairMajor()] });
+  addOrder({ n: "REP-25002", client_id: goedegebuure.id, status: "finished", assigned_to: staffId, received: isoDaysFromNow(-4), due: isoDaysFromNow(-4), route: "Noord", location: "Uitgifte", is_repair: true, repair_type: "simple", items: [ITEMS.repairSimple()] });
+  addOrder({ n: "REP-25003", client_id: digidenture.id, status: "new", received: isoDaysFromNow(0), due: isoDaysFromNow(0), route: "Midden", location: "Reparatie", is_repair: true, repair_type: "simple", notes: "Las loszittend klemmetje.", items: [ITEMS.repairSimple()] });
+
+  // Pending client requests (submitted via portal — awaiting accept/deny).
+  addOrder({ n: "WEB-100001", client_id: dentallux.id, status: "new", received: isoDaysFromNow(0), approval: "pending", notes: "Aanvraag via portaal: frame onderkaak.", items: [ITEMS.frameIncl()] });
+  addOrder({ n: "WEB-100002", client_id: digidenture.id, status: "new", approval: "pending", received: isoDaysFromNow(0), is_repair: true, repair_type: "major", notes: "Aanvraag via portaal: reparatie.", items: [ITEMS.repairMajor()] });
+
+  // ---- Historical orders spread over the past months (for the charts) -------
+  const histClients = [dentallux.id, digidenture.id, goedegebuure.id];
+  const histMakers: (() => Item[])[] = [
+    () => [ITEMS.frameIncl()],
+    () => [ITEMS.frameExcl(), ITEMS.backing()],
+    () => [ITEMS.raster()],
+    () => [ITEMS.crown(2)],
+    () => [ITEMS.crown(1), ITEMS.printModel()],
+    () => [ITEMS.frameIncl(), ITEMS.printModel()],
+  ];
+  let hist = 0;
+  const perMonth = [4, 4, 5, 5, 6]; // monthsAgo 5,4,3,2,1 → upward trend
+  perMonth.forEach((count, idx) => {
+    const monthsAgo = 5 - idx;
+    for (let k = 0; k < count; k++) {
+      hist++;
+      const n = `H-25${String(hist).padStart(3, "0")}`;
+      const client = histClients[hist % histClients.length];
+      const isRep = hist % 6 === 0;
+      const items = isRep ? [ITEMS.repairSimple()] : histMakers[hist % histMakers.length]();
+      const day = 3 + ((k * 5) % 24);
+      addOrder({
+        n,
+        client_id: client,
+        status: "finished",
+        assigned_to: staffId,
+        received: isoInMonth(monthsAgo, day),
+        due: isoInMonth(monthsAgo, Math.min(28, day + 4)),
+        route: "Noord",
+        location: "Uitgifte",
+        is_repair: isRep,
+        repair_type: isRep ? "simple" : null,
+        items,
+      });
+    }
+  });
 
   const { data: orders, error: orderErr } = await supabase
     .from("orders")
-    .insert(
-      seedOrders.map((s) => ({
-        order_number: s.n,
-        client_id: s.client_id,
-        status: s.status,
-        assigned_to: s.assigned_to,
-        received_date: isoDaysFromNow(s.received),
-        due_date: isoDaysFromNow(s.due),
-        route: s.route,
-        location: s.location,
-        total_amount: s.total,
-        notes: s.notes,
-      })),
-    )
+    .insert(ordersToInsert)
     .select();
   if (orderErr) throw orderErr;
   const byNumber = (n: string) => orders!.find((x) => x.order_number === n)!;
-  console.log(`✓ Inserted ${orders!.length} orders across all statuses`);
+  console.log(`✓ Inserted ${orders!.length} orders (incl. repairs + history)`);
 
   // -------------------------------------------------------------------------
-  // 7. Order items (Werkstukken)
+  // 7. Order items (Werkstukken) — built from each order's priced lines
   // -------------------------------------------------------------------------
-  await supabase.from("order_items").insert([
-    { order_id: byNumber("W-25003").id, description: "Kroon volledig zirkonia, element 36", tariff_code: "T-110", quantity: 1, amount: 180.0 },
-    { order_id: byNumber("W-25003").id, description: "Diagnostische wax-up", tariff_code: "T-021", quantity: 1, amount: 140.0 },
-    { order_id: byNumber("W-25006").id, description: "Studiemodel print", tariff_code: "T-205", quantity: 2, amount: 130.0 },
-    { order_id: byNumber("W-25008").id, description: "Brug 3-delig, element 24-26", tariff_code: "T-130", quantity: 1, amount: 430.0 },
-    { order_id: byNumber("W-25010").id, description: "Frame onderkaak, CoCr", tariff_code: "T-300", quantity: 1, amount: 510.0 },
-    { order_id: byNumber("W-25001").id, description: "Kroon e.max, element 11", tariff_code: "T-115", quantity: 1, amount: 145.0 },
-  ]);
-  console.log("✓ Order items added");
+  const itemRows: (Item & { order_id: string })[] = [];
+  for (const ord of orders!) {
+    for (const it of itemsByNumber.get(ord.order_number) ?? []) {
+      itemRows.push({ order_id: ord.id, ...it });
+    }
+  }
+  await supabase.from("order_items").insert(itemRows);
+  console.log(`✓ Inserted ${itemRows.length} order items`);
 
   // -------------------------------------------------------------------------
   // 8. Special requirements (per order)
   // -------------------------------------------------------------------------
   await supabase.from("special_requirements").insert([
-    { order_id: byNumber("W-25008").id, text: "Kleur A2, mat afwerken op verzoek patiënt." },
+    { order_id: byNumber("W-25007").id, text: "Kleur A2, mat afwerken op verzoek patiënt." },
     { order_id: byNumber("W-25003").id, text: "Contactpunt mesiaal iets ruimer i.v.m. flossen." },
-    { order_id: byNumber("W-25013").id, text: "Niet starten voordat nieuwe scan binnen is." },
+    { order_id: byNumber("W-25003").id, text: "Kaak: Onderkaak" },
+    { order_id: byNumber("W-25011").id, text: "Niet starten voordat nieuwe scan binnen is." },
   ]);
   console.log("✓ Special requirements added");
 
@@ -319,7 +400,7 @@ async function main() {
   console.log("\n✅ Seed complete!\n");
   console.log("Demo logins (password for all: demo1234):");
   console.log("  • Staff:  wouter@uniquemetal.demo");
-  console.log("  • Admin:  admin@uniquemetal.demo");
+  console.log("  • Admin:  karen@uniquemetal.demo  (Karen Kuil — directie)");
   console.log("  • Client: balie@dentallux.demo\n");
 }
 

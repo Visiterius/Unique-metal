@@ -35,31 +35,10 @@ exception when duplicate_object then null;
 end $$;
 
 -- ---------------------------------------------------------------------------
--- 2. Helper functions for RLS
+-- 2. (Helper functions for RLS are defined further down, in section 5b —
+--    AFTER the tables exist. A `language sql` function body is validated at
+--    creation time, so the tables it reads must already be created first.)
 -- ---------------------------------------------------------------------------
--- These are SECURITY DEFINER so they can read `profiles` without triggering the
--- profiles RLS policy again (which would cause infinite recursion).
-
-create or replace function public.is_staff()
-returns boolean
-language sql
-security definer
-set search_path = public
-as $$
-  select exists (
-    select 1 from public.profiles
-    where id = auth.uid() and role in ('staff', 'admin')
-  );
-$$;
-
-create or replace function public.my_client_id()
-returns uuid
-language sql
-security definer
-set search_path = public
-as $$
-  select client_id from public.profiles where id = auth.uid();
-$$;
 
 -- ---------------------------------------------------------------------------
 -- 3. Tables
@@ -227,6 +206,33 @@ do $$ begin
   alter publication supabase_realtime add table public.messages;
 exception when duplicate_object then null;
 end $$;
+
+-- ---------------------------------------------------------------------------
+-- 5b. Helper functions for RLS (defined here, now that the tables exist)
+-- ---------------------------------------------------------------------------
+-- These are SECURITY DEFINER so they can read `profiles` without triggering the
+-- profiles RLS policy again (which would cause infinite recursion).
+
+create or replace function public.is_staff()
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = auth.uid() and role in ('staff', 'admin')
+  );
+$$;
+
+create or replace function public.my_client_id()
+returns uuid
+language sql
+security definer
+set search_path = public
+as $$
+  select client_id from public.profiles where id = auth.uid();
+$$;
 
 -- ---------------------------------------------------------------------------
 -- 6. Row Level Security

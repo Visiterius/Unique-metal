@@ -25,11 +25,21 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
+    // translate="no": the UI is already Dutch. This stops browser auto-translate
+    //   (Google Translate) from rewriting text nodes, which otherwise breaks
+    //   React's DOM updates ("insertBefore ... not a child of this node").
+    // suppressHydrationWarning: some browser extensions inject attributes on
+    //   <html>/<body> before React hydrates; this silences those harmless warnings.
     <html
       lang="nl"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      translate="no"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${geistMono.variable} notranslate h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-background text-foreground">
+      <body
+        className="min-h-full flex flex-col bg-background text-foreground"
+        suppressHydrationWarning
+      >
         {children}
         {/* Toast notifications (status changed, errors, etc.) */}
         <Toaster richColors position="top-center" />

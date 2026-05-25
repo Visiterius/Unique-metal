@@ -12,6 +12,7 @@ import type {
 } from "@/lib/types";
 import type { ChatMessage } from "@/components/order/chat";
 import { StatusPill } from "@/components/status-pill";
+import { ApprovalBadge } from "@/components/approval-badge";
 import { StatusSelect } from "@/components/order/status-select";
 import { OrderInfo } from "@/components/order/order-info";
 import { ApprovalActions } from "@/components/order/approval-actions";
@@ -104,6 +105,10 @@ export default async function OrderDetailPage({
             <StatusSelect orderId={order.id} status={order.status} />
           ) : (
             <StatusPill status={order.status} size="lg" />
+          )}
+          {/* Clients see whether their request is accepted / pending / declined */}
+          {!staff && order.approval !== "accepted" && (
+            <ApprovalBadge approval={order.approval} size="md" />
           )}
           {order.is_repair && (
             <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-sm font-semibold text-orange-800">

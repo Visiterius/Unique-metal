@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { nl, formatDate } from "@/lib/i18n/nl";
 import type { Order } from "@/lib/types";
 import { StatusPill } from "@/components/status-pill";
+import { ApprovalBadge } from "@/components/approval-badge";
 import { NewRequest } from "@/components/portal/new-request";
 import { Card, CardContent } from "@/components/ui/card";
 
@@ -51,11 +52,16 @@ export default async function PortalPage() {
               <Card className="transition hover:border-foreground/30 hover:shadow-md">
                 <CardContent className="flex items-center justify-between gap-3 py-4">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold tabular-nums">
                         {order.order_number}
                       </span>
-                      <StatusPill status={order.status} size="sm" />
+                      {/* Awaiting review / accepted / declined */}
+                      {order.approval === "accepted" ? (
+                        <StatusPill status={order.status} size="sm" />
+                      ) : (
+                        <ApprovalBadge approval={order.approval} size="sm" />
+                      )}
                     </div>
                     <p className="mt-1 truncate text-sm text-muted-foreground">
                       {order.notes ?? nl.order.noNotes}

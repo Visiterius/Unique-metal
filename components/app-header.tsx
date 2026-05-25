@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Brand } from "@/components/brand";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { isStaff } from "@/lib/auth";
 import { nl } from "@/lib/i18n/nl";
 import type { Profile } from "@/lib/types";
@@ -59,6 +60,8 @@ export function AppHeader({
               <Link href="/portal">{nl.nav.portal}</Link>
             </Button>
           )}
+
+          <ThemeToggle />
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>

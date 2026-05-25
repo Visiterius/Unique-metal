@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 // Demo accounts shown as quick-fill buttons so the boss can log in instantly.
 const DEMO_ACCOUNTS = [
   { label: nl.roles.staff, email: "wouter@uniquemetal.demo" },
+  { label: "Directie", email: "karen@uniquemetal.demo" },
   { label: nl.roles.client, email: "balie@dentallux.demo" },
 ];
 const DEMO_PASSWORD = "demo1234";

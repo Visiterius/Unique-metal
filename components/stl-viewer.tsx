@@ -29,22 +29,32 @@ export function StlViewer({ url }: { url: string }) {
     const height = mount.clientHeight;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf1f5f9); // slate-100
+    scene.background = new THREE.Color(0xf4f1ea); // warm off-white
 
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(window.devicePixelRatio);
     renderer.setSize(width, height);
+    // Soft shadows + filmic tone mapping give the ceramic a realistic look.
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
     mount.appendChild(renderer.domElement);
 
-    // Lighting — a key light + soft ambient so the mesh has shape.
-    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
-    const key = new THREE.DirectionalLight(0xffffff, 0.9);
-    key.position.set(1, 1, 1);
+    // Lighting — sky/ground hemisphere for soft fill, a key light that casts a
+    // shadow, and a gentle fill from the opposite side.
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a2, 0.85));
+    const key = new THREE.DirectionalLight(0xfff6e6, 1.4);
+    key.position.set(6, 12, 8);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.near = 0.5;
+    key.shadow.camera.far = 80;
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xffffff, 0.4);
-    fill.position.set(-1, -0.5, -1);
+    const fill = new THREE.DirectionalLight(0xffffff, 0.35);
+    fill.position.set(-8, -2, -6);
     scene.add(fill);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -62,17 +72,37 @@ export function StlViewer({ url }: { url: string }) {
         geometry.computeVertexNormals();
         geometry.center(); // move model to origin
 
-        const material = new THREE.MeshStandardMaterial({
-          color: 0x6366f1, // indigo-500
-          metalness: 0.1,
-          roughness: 0.6,
+        // Creamy dental-ceramic material: ivory base with a subtle clearcoat
+        // sheen, like a polished crown/model.
+        const material = new THREE.MeshPhysicalMaterial({
+          color: 0xeae0cf, // ivory / bone
+          roughness: 0.55,
+          metalness: 0.0,
+          clearcoat: 0.35,
+          clearcoatRoughness: 0.45,
+          sheen: 0.3,
+          sheenColor: new THREE.Color(0xfff4e0),
         });
         mesh = new THREE.Mesh(geometry, material);
+        mesh.castShadow = true;
         scene.add(mesh);
 
         // Frame the camera around the model's bounding sphere.
         geometry.computeBoundingSphere();
+        geometry.computeBoundingBox();
         const radius = geometry.boundingSphere?.radius ?? 10;
+        const minY = geometry.boundingBox?.min.y ?? -radius;
+
+        // Ground plane to catch a soft contact shadow under the model.
+        const ground = new THREE.Mesh(
+          new THREE.PlaneGeometry(radius * 12, radius * 12),
+          new THREE.ShadowMaterial({ opacity: 0.22 }),
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.y = minY - radius * 0.05;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
         const dist = radius / Math.sin((camera.fov * Math.PI) / 360);
         camera.position.set(0, radius * 0.4, dist * 1.2);
         camera.lookAt(0, 0, 0);

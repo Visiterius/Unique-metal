@@ -1,10 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { GripVertical, User, CalendarClock, MoveRight } from "lucide-react";
+import {
+  GripVertical,
+  User,
+  CalendarClock,
+  MoveRight,
+  Check,
+  X,
+  AlertCircle,
+} from "lucide-react";
 import { STATUS_LIST, type OrderStatus } from "@/lib/status";
 import { nl, formatDate } from "@/lib/i18n/nl";
-import type { OrderWithClient } from "@/lib/types";
+import type { ApprovalStatus, OrderWithClient } from "@/lib/types";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,11 +26,15 @@ import { cn } from "@/lib/utils";
 export function OrderCard({
   order,
   onChangeStatus,
+  onApprove,
 }: {
   order: OrderWithClient;
   onChangeStatus: (id: string, status: OrderStatus) => void;
+  onApprove: (id: string, approval: ApprovalStatus) => void;
 }) {
   const router = useRouter();
+  const pending = order.approval === "pending";
+  const denied = order.approval === "denied";
 
   return (
     <div
@@ -61,6 +73,20 @@ export function OrderCard({
             align="end"
             onClick={(e) => e.stopPropagation()}
           >
+            {pending && (
+              <>
+                <DropdownMenuLabel>{nl.approval.newRequest}</DropdownMenuLabel>
+                <DropdownMenuItem onSelect={() => onApprove(order.id, "accepted")}>
+                  <Check className="size-3.5 text-emerald-600" />
+                  {nl.approval.accept}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onApprove(order.id, "denied")}>
+                  <X className="size-3.5 text-red-600" />
+                  {nl.approval.deny}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+              </>
+            )}
             <DropdownMenuLabel>{nl.status.changeTitle}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             {STATUS_LIST.filter((s) => s.value !== order.status).map((s) => (
@@ -76,6 +102,20 @@ export function OrderCard({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {/* Approval signal for client-submitted orders */}
+      {pending && (
+        <div className="mt-2 flex items-center gap-1.5 rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800">
+          <AlertCircle className="size-3.5" />
+          {nl.approval.pending}
+        </div>
+      )}
+      {denied && (
+        <div className="mt-2 flex items-center gap-1.5 rounded-md bg-red-100 px-2 py-1 text-xs font-medium text-red-800">
+          <X className="size-3.5" />
+          {nl.approval.denied}
+        </div>
+      )}
 
       <div className="mt-3 space-y-1 text-xs text-muted-foreground">
         <div className="flex items-center gap-1.5">

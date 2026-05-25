@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Wrench } from "lucide-react";
 import { requireSession, isStaff } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { nl } from "@/lib/i18n/nl";
@@ -14,6 +14,7 @@ import type { ChatMessage } from "@/components/order/chat";
 import { StatusPill } from "@/components/status-pill";
 import { StatusSelect } from "@/components/order/status-select";
 import { OrderInfo } from "@/components/order/order-info";
+import { ApprovalActions } from "@/components/order/approval-actions";
 import { ItemsTable } from "@/components/order/items-table";
 import { Requirements } from "@/components/order/requirements";
 import { PreferencesPanel } from "@/components/order/preferences-panel";
@@ -69,6 +70,7 @@ export default async function OrderDetailPage({
     id: string;
     body: string;
     created_at: string;
+    edited_at: string | null;
     author_id: string | null;
     author: { full_name: string | null } | null;
   };
@@ -77,6 +79,7 @@ export default async function OrderDetailPage({
       id: m.id,
       body: m.body,
       created_at: m.created_at,
+      edited_at: m.edited_at,
       author_id: m.author_id,
       author_name: m.author?.full_name ?? null,
     }))
@@ -102,6 +105,12 @@ export default async function OrderDetailPage({
           ) : (
             <StatusPill status={order.status} size="lg" />
           )}
+          {order.is_repair && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-sm font-semibold text-orange-800">
+              <Wrench className="size-3.5" />
+              {nl.repair.badge}
+            </span>
+          )}
         </div>
         <span className="text-sm text-muted-foreground">
           {order.client?.practice_name}
@@ -111,6 +120,9 @@ export default async function OrderDetailPage({
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Main column */}
         <div className="space-y-6 lg:col-span-2">
+          {staff && (
+            <ApprovalActions orderId={order.id} approval={order.approval} />
+          )}
           <OrderInfo order={order} />
           <ItemsTable items={items} />
           <Requirements requirements={requirements} />
@@ -129,11 +141,14 @@ export default async function OrderDetailPage({
             canEdit={staff}
             initialPreferences={(preferences ?? []) as ClientPreference[]}
           />
-          <AttachmentsPanel
-            orderId={order.id}
-            currentUserId={userId}
-            initialAttachments={attachments}
-          />
+          {/* Repairs don't take STL/scan files, so hide the panel for them. */}
+          {!order.is_repair && (
+            <AttachmentsPanel
+              orderId={order.id}
+              currentUserId={userId}
+              initialAttachments={attachments}
+            />
+          )}
         </div>
       </div>
     </main>

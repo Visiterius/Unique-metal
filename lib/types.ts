@@ -11,6 +11,10 @@ export type UserRole = "admin" | "staff" | "client";
 
 export type AttachmentType = "stl" | "dcm" | "image" | "other";
 
+export type ApprovalStatus = "pending" | "accepted" | "denied";
+
+export type RepairType = "simple" | "major";
+
 export interface Profile {
   id: string;
   full_name: string | null;
@@ -53,6 +57,9 @@ export interface Order {
   location: string | null;
   total_amount: number | null;
   notes: string | null;
+  is_repair: boolean;
+  approval: ApprovalStatus;
+  repair_type: RepairType | null;
   created_at: string;
   updated_at: string;
 }
@@ -90,6 +97,7 @@ export interface Message {
   author_id: string | null;
   body: string;
   created_at: string;
+  edited_at: string | null;
 }
 
 /** An order joined with the bits we usually need to render a card/row. */

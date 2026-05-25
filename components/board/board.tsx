@@ -7,7 +7,7 @@ import { Radio } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { STATUS_LIST, type OrderStatus } from "@/lib/status";
 import { nl } from "@/lib/i18n/nl";
-import type { OrderWithClient } from "@/lib/types";
+import type { ApprovalStatus, OrderWithClient } from "@/lib/types";
 import { OrderCard } from "@/components/board/order-card";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +29,7 @@ export function Board({
   const [orders, setOrders] = useState<OrderWithClient[]>(initialOrders);
   const [live, setLive] = useState(false);
   const [dragOver, setDragOver] = useState<OrderStatus | null>(null);
+  const [tab, setTab] = useState<"orders" | "repairs">("orders");
 
   // Resync local state when the server sends fresh data (e.g. after we call
   // router.refresh() on a realtime INSERT/DELETE). This is React's recommended
@@ -96,7 +97,43 @@ export function Board({
     }
   }
 
-  // Group orders by status for the columns.
+  // ---- Accept / deny a client-submitted order --------------------------------
+  async function changeApproval(id: string, approval: ApprovalStatus) {
+    const previous = orders;
+    setOrders((prev) =>
+      prev.map((o) => (o.id === id ? { ...o, approval } : o)),
+    );
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("orders")
+      .update({ approval })
+      .eq("id", id);
+
+    if (error) {
+      setOrders(previous);
+      toast.error(nl.common.error);
+    } else {
+      toast.success(
+        approval === "accepted"
+          ? nl.approval.accepted_toast
+          : nl.approval.denied_toast,
+      );
+    }
+  }
+
+  // Normal orders vs reparations are shown in separate tabs.
+  const visible = useMemo(
+    () => orders.filter((o) => o.is_repair === (tab === "repairs")),
+    [orders, tab],
+  );
+  const repairCount = useMemo(
+    () => orders.filter((o) => o.is_repair).length,
+    [orders],
+  );
+  const orderCount = orders.length - repairCount;
+
+  // Group the visible orders by status for the columns.
   const byStatus = useMemo(() => {
     const map: Record<OrderStatus, OrderWithClient[]> = {
       new: [],
@@ -106,9 +143,9 @@ export function Board({
       finished: [],
       on_hold: [],
     };
-    for (const o of orders) map[o.status]?.push(o);
+    for (const o of visible) map[o.status]?.push(o);
     return map;
-  }, [orders]);
+  }, [visible]);
 
   return (
     <div>
@@ -131,6 +168,32 @@ export function Board({
           <Radio className={cn("size-3.5", live && "animate-pulse")} />
           {nl.board.liveOn}
         </div>
+      </div>
+
+      {/* Orders vs Reparaties tabs */}
+      <div className="mb-4 inline-flex rounded-lg border bg-muted/40 p-1">
+        {(
+          [
+            { id: "orders" as const, label: nl.board.tabOrders, count: orderCount },
+            { id: "repairs" as const, label: nl.board.tabRepairs, count: repairCount },
+          ]
+        ).map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-sm font-medium transition",
+              tab === t.id
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+            <span className="ml-1.5 text-xs text-muted-foreground">
+              {t.count}
+            </span>
+          </button>
+        ))}
       </div>
 
       {/* Columns scroll horizontally on small screens, grid on large. */}
@@ -179,6 +242,7 @@ export function Board({
                       key={o.id}
                       order={o}
                       onChangeStatus={changeStatus}
+                      onApprove={changeApproval}
                     />
                   ))
                 )}

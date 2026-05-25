@@ -44,9 +44,16 @@ export function AppHeader({
 
         <nav className="flex items-center gap-1 sm:gap-2">
           {staff ? (
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/board">{nl.nav.board}</Link>
-            </Button>
+            <>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/board">{nl.nav.board}</Link>
+              </Button>
+              {profile?.role === "admin" && (
+                <Button asChild variant="ghost" size="sm">
+                  <Link href="/dashboard">{nl.nav.dashboard}</Link>
+                </Button>
+              )}
+            </>
           ) : (
             <Button asChild variant="ghost" size="sm">
               <Link href="/portal">{nl.nav.portal}</Link>

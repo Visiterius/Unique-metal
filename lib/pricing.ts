@@ -61,6 +61,7 @@ export const EXTRAS: PriceOption[] = [
     label: "Backing / kauwvlak",
     price: 25.0,
     tariff: "BACK",
+    perJaw: true,
   },
   {
     id: "print_model",
@@ -144,10 +145,11 @@ export function buildPriceLines(sel: RequestSelection): PriceLine[] {
     return lines;
   }
 
+  // Frames/raster (and backing) are priced per jaw: both jaws = two pieces = 2×.
+  const jawCount = (sel.upperJaw ? 1 : 0) + (sel.lowerJaw ? 1 : 0) || 1;
+
   const work = find(WORK_TYPES, sel.workTypeId);
   if (work) {
-    // Frames/raster are priced per jaw: choosing both jaws = two pieces = 2×.
-    const jawCount = (sel.upperJaw ? 1 : 0) + (sel.lowerJaw ? 1 : 0) || 1;
     let qty = 1;
     if (work.perElement) qty = Math.max(1, sel.elements ?? 1);
     else if (work.perJaw) qty = jawCount;
@@ -166,12 +168,13 @@ export function buildPriceLines(sel: RequestSelection): PriceLine[] {
 
   if (sel.backing) {
     const ex = find(EXTRAS, "backing")!;
+    const qty = ex.perJaw ? jawCount : 1;
     lines.push({
       description: ex.label,
       tariff: ex.tariff,
-      quantity: 1,
+      quantity: qty,
       unitAmount: ex.price,
-      amount: ex.price,
+      amount: +(ex.price * qty).toFixed(2),
     });
   }
   if (sel.printModel) {

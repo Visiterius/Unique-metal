@@ -105,13 +105,13 @@ export function OrderCard({
 
       {/* Approval signal for client-submitted orders */}
       {pending && (
-        <div className="mt-2 flex items-center gap-1.5 rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800">
+        <div className="mt-2 flex items-center gap-1.5 rounded-md bg-amber-100 px-2 py-1 text-xs font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
           <AlertCircle className="size-3.5" />
           {nl.approval.pending}
         </div>
       )}
       {denied && (
-        <div className="mt-2 flex items-center gap-1.5 rounded-md bg-red-100 px-2 py-1 text-xs font-medium text-red-800">
+        <div className="mt-2 flex items-center gap-1.5 rounded-md bg-red-100 px-2 py-1 text-xs font-medium text-red-800 dark:bg-red-950/60 dark:text-red-300">
           <X className="size-3.5" />
           {nl.approval.denied}
         </div>

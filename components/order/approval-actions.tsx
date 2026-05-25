@@ -49,8 +49,8 @@ export function ApprovalActions({
 
   if (approval === "denied") {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3">
-        <span className="flex items-center gap-2 text-sm font-medium text-red-700">
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-900/50 dark:bg-red-950/30">
+        <span className="flex items-center gap-2 text-sm font-medium text-red-700 dark:text-red-300">
           <X className="size-4" />
           {nl.approval.denied}
         </span>
@@ -68,8 +68,8 @@ export function ApprovalActions({
 
   // pending
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
-      <span className="flex items-center gap-2 text-sm font-medium text-amber-800">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/50 dark:bg-amber-950/30">
+      <span className="flex items-center gap-2 text-sm font-medium text-amber-800 dark:text-amber-300">
         <AlertCircle className="size-4" />
         {nl.approval.newRequest}
       </span>

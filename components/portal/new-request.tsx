@@ -362,7 +362,7 @@ export function NewRequest({
                   className={cn(
                     "group flex w-full items-center gap-3 rounded-lg border-2 border-dashed px-4 py-3 text-sm transition-all",
                     fileName
-                      ? "border-emerald-400 bg-emerald-50 text-emerald-800"
+                      ? "border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
                       : "border-muted-foreground/30 hover:border-foreground/50 hover:bg-muted/40",
                   )}
                 >

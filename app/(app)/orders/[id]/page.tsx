@@ -111,7 +111,7 @@ export default async function OrderDetailPage({
             <ApprovalBadge approval={order.approval} size="md" />
           )}
           {order.is_repair && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-sm font-semibold text-orange-800">
+            <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2.5 py-1 text-sm font-semibold text-orange-800 dark:bg-orange-950/50 dark:text-orange-300">
               <Wrench className="size-3.5" />
               {nl.repair.badge}
             </span>

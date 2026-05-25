@@ -32,7 +32,7 @@ export function Requirements({
             {requirements.map((r) => (
               <li
                 key={r.id}
-                className="rounded-lg border-l-4 border-amber-400 bg-amber-50 px-3 py-2 text-sm"
+                className="rounded-lg border-l-4 border-amber-400 bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950/30"
               >
                 {r.text}
               </li>

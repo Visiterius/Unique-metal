@@ -20,17 +20,17 @@ export function ApprovalBadge({
     pending: {
       label: nl.approval.pending,
       icon: Clock,
-      cls: "bg-amber-100 text-amber-800",
+      cls: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
     },
     accepted: {
       label: nl.approval.accepted,
       icon: Check,
-      cls: "bg-emerald-100 text-emerald-800",
+      cls: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
     },
     denied: {
       label: nl.approval.denied,
       icon: X,
-      cls: "bg-red-100 text-red-800",
+      cls: "bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300",
     },
   } as const;
 

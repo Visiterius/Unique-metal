@@ -66,7 +66,7 @@ export function PreferencesPanel({
   }
 
   return (
-    <Card className="border-amber-200 bg-amber-50/40">
+    <Card className="border-amber-200 bg-amber-50/40 dark:border-amber-900/50 dark:bg-amber-950/20">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Pin className="size-4 text-amber-600" />

@@ -151,6 +151,7 @@ export const nl = {
     chooseRepairType: "Kies een reparatie…",
     elements: "Aantal elementen",
     jaw: "Kaak",
+    jawHint: "Bij een frame of raster telt elke kaak als apart werkstuk.",
     upperJaw: "Bovenkaak",
     lowerJaw: "Onderkaak",
     extras: "Extra's",

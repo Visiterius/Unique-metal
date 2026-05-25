@@ -325,6 +325,11 @@ export function NewRequest({
                   {nl.portal.lowerJaw}
                 </label>
               </div>
+              {!sel.isRepair && (
+                <p className="text-xs text-muted-foreground">
+                  {nl.portal.jawHint}
+                </p>
+              )}
             </div>
 
             <div className="space-y-2">

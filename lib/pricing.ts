@@ -15,6 +15,7 @@ export interface PriceOption {
   lead?: string; // delivery time (Dutch)
   tariff: string; // tariff code stored on the order item
   perElement?: boolean; // price is per element (×quantity)
+  perJaw?: boolean; // price is per jaw — both jaws = 2× (e.g. a frame per jaw)
 }
 
 /** Main work types for a normal (non-repair) request. Pick one. */
@@ -25,6 +26,7 @@ export const WORK_TYPES: PriceOption[] = [
     price: 159.0,
     lead: "5 werkdagen",
     tariff: "FRM-1",
+    perJaw: true,
   },
   {
     id: "frame_excl",
@@ -32,6 +34,7 @@ export const WORK_TYPES: PriceOption[] = [
     price: 134.0,
     lead: "5 werkdagen",
     tariff: "FRM-2",
+    perJaw: true,
   },
   {
     id: "raster",
@@ -39,6 +42,7 @@ export const WORK_TYPES: PriceOption[] = [
     price: 134.0,
     lead: "5 werkdagen",
     tariff: "RAS",
+    perJaw: true,
   },
   {
     id: "crown_bridge",
@@ -142,9 +146,17 @@ export function buildPriceLines(sel: RequestSelection): PriceLine[] {
 
   const work = find(WORK_TYPES, sel.workTypeId);
   if (work) {
-    const qty = work.perElement ? Math.max(1, sel.elements ?? 1) : 1;
+    // Frames/raster are priced per jaw: choosing both jaws = two pieces = 2×.
+    const jawCount = (sel.upperJaw ? 1 : 0) + (sel.lowerJaw ? 1 : 0) || 1;
+    let qty = 1;
+    if (work.perElement) qty = Math.max(1, sel.elements ?? 1);
+    else if (work.perJaw) qty = jawCount;
+
+    const bothJaws = work.perJaw && jawCount === 2;
     lines.push({
-      description: work.label,
+      description: bothJaws
+        ? `${work.label} (boven- en onderkaak)`
+        : work.label,
       tariff: work.tariff,
       quantity: qty,
       unitAmount: work.price,

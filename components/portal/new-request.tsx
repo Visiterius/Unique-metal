@@ -2,10 +2,10 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Upload, Check, Wrench } from "lucide-react";
+import { Plus, Upload, Check, Wrench, CalendarDays } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
-import { nl, formatEuro } from "@/lib/i18n/nl";
+import { nl, formatEuro, formatDate } from "@/lib/i18n/nl";
 import {
   WORK_TYPES,
   REPAIR_TYPES,
@@ -51,6 +51,14 @@ function fileTypeFromName(name: string): AttachmentType {
   return "other";
 }
 
+// Minimum lead time before a client can ask the work back.
+const MIN_LEAD_DAYS = 5;
+function addDaysIso(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10); // YYYY-MM-DD
+}
+
 export function NewRequest({
   clientId,
   currentUserId,
@@ -64,6 +72,10 @@ export function NewRequest({
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState<string | null>(null);
   const [description, setDescription] = useState("");
+
+  // Desired return date — earliest is today + 5 days.
+  const minDate = addDaysIso(MIN_LEAD_DAYS);
+  const [dueDate, setDueDate] = useState(() => addDaysIso(MIN_LEAD_DAYS));
 
   // The full selection that drives the live price.
   const [sel, setSel] = useState<RequestSelection>({
@@ -109,6 +121,7 @@ export function NewRequest({
         is_repair: sel.isRepair,
         repair_type: sel.isRepair ? sel.repairTypeId : null,
         received_date: new Date().toISOString().slice(0, 10),
+        due_date: dueDate < minDate ? minDate : dueDate,
         total_amount: total,
         notes: description.trim() || primaryLabel,
       })
@@ -178,6 +191,7 @@ export function NewRequest({
       lowerJaw: false,
     });
     setDescription("");
+    setDueDate(addDaysIso(MIN_LEAD_DAYS));
     setFileName(null);
     if (fileRef.current) fileRef.current.value = "";
   }
@@ -341,6 +355,55 @@ export function NewRequest({
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               />
+            </div>
+
+            {/* Desired return date — minimum 5 days out, with quick presets */}
+            <div className="space-y-2">
+              <Label htmlFor="dueDate" className="flex items-center gap-1.5">
+                <CalendarDays className="size-4" />
+                {nl.portal.returnDate}
+              </Label>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { label: nl.portal.presetMin, days: 5 },
+                  { label: nl.portal.presetWeek, days: 7 },
+                  { label: nl.portal.presetTwoWeeks, days: 14 },
+                  { label: nl.portal.presetMonth, days: 30 },
+                ].map((p) => {
+                  const v = addDaysIso(p.days);
+                  return (
+                    <Button
+                      key={p.days}
+                      type="button"
+                      size="sm"
+                      variant={dueDate === v ? "default" : "outline"}
+                      onClick={() => setDueDate(v)}
+                    >
+                      {p.label}
+                    </Button>
+                  );
+                })}
+              </div>
+              <Input
+                id="dueDate"
+                type="date"
+                min={minDate}
+                value={dueDate}
+                onChange={(e) =>
+                  setDueDate(
+                    e.target.value && e.target.value < minDate
+                      ? minDate
+                      : e.target.value,
+                  )
+                }
+                required
+              />
+              <p className="text-xs text-muted-foreground">
+                {nl.portal.returnDateHint} · {nl.order.dueDate}:{" "}
+                <span className="font-medium text-foreground">
+                  {formatDate(dueDate)}
+                </span>
+              </p>
             </div>
 
             {/* File upload (normal mode only — repairs take no STL) */}
